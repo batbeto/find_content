@@ -60,3 +60,39 @@ npm i -g hyperframes
 
 ## Licenças
 Cada skill traz seu `LICENCAS.md` quando inclui código de terceiros (three.js e toon library MIT, GSAP Standard License, d3 ISC, Natural Earth domínio público, Crimson Text OFL, vozes Kokoro Apache-2.0).
+
+## Git: publicar e atualizar este repositório
+
+Primeira vez (pasta já com o commit, repositório no GitHub já existente):
+```powershell
+cd "<pasta>\find_content"
+git remote add origin https://github.com/batbeto/find_content.git   # se já existir: git remote set-url origin https://github.com/batbeto/find_content.git
+git fetch origin
+git merge origin/main --allow-unrelated-histories -m "Junta com o repositorio existente"
+# se der conflito no README.md, fique com esta versão:
+git checkout --ours README.md
+git add README.md
+git commit -m "Junta com o repositorio existente"
+git push -u origin main
+```
+
+Depois de mudar alguma skill:
+```powershell
+git add -A
+git commit -m "Atualiza skills"
+git push
+```
+
+Baixar as mudanças feitas em outro computador:
+```powershell
+git pull
+```
+
+Clonar em outro PC ou outra conta:
+```powershell
+git clone https://github.com/batbeto/find_content.git
+cd find_content
+powershell -ExecutionPolicy Bypass -File instalar.ps1   # gera dist\<skill>.zip para enviar ao claude.ai
+```
+
+Os avisos "LF will be replaced by CRLF" no Windows não são erro. O arquivo `.gitattributes` mantém os scripts `.sh` no formato Linux.
