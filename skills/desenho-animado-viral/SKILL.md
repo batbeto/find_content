@@ -1,5 +1,5 @@
 ---
-name: desenho-animado-viral
+name: "desenho-animado-viral"
 description: "Makes 3D cartoon videos in Brazilian Portuguese: YouTube band documentaries (16:9) and short Instagram Reels/Shorts with only the key hooks, plus edits of recorded talking-head videos with split screen and real news."
 ---
 
@@ -31,6 +31,7 @@ The look: 2D "bean-head" characters (cards drawn on canvas, plum outline) in a c
 - **Always open with one impactful sentence**: the first line of every video (YouTube, Reel, Short) is short, punchy and true: a simple comparison, a paradox or a shocking number. Never a greeting, a date alone or context. LABS example: "Essa parte dos Estados Unidos custou menos que o Neymar, porque isso aqui já foi da Rússia."
 - **Always animated storytelling**: the story is told with movement (characters acting, camera moving, elements entering and leaving), never with still images and a slow zoom.
 - **Never stop at one generator**: if an image/clip/voice tool fails, is rate-limited or out of credits, try every other route (Canva, Higgsfield, other generators in the browser, the engine's own 3D, free-licence existing images on Wikimedia Commons/NASA/museums) before asking the user. Record each tool's real resolution and commercial-use terms.
+- **Proof on screen at every moment** and **render by approved sections**: see the two sections with those names below. Both apply to every YouTube video and every Reel.
 - **Voices**: Thalita (`pt-BR-ThalitaMultilingualNeural`) or Antonio (`pt-BR-AntonioNeural`, male), both via edge-tts on the user's PC (the cloud cannot reach the service).
 
 ## LABS method: teach a style, then produce in series (from "O Claude Editou Esse Documentário Nível Netflix", LABS)
@@ -302,6 +303,36 @@ Rewrite the cue table for the story; synths stay. `audio.py` only writes stems (
 - `bash finish.sh "Título"`: −14 LUFS with limiter, H.264 + AAC, checks frozen/black frames, writes `out/qa_sheet.jpg`. Look at it.
 - Deliver the MP4 with a few lines per shot. Offer subtitles, tweaks, voice swap (`--fit`) or the next idea.
 
+### Render by approved sections (user rule, Dec 2026)
+Every video longer than ~60 s is rendered and approved **section by section**, and joined only at the end.
+
+**Defining sections**
+- Sections are the parts of the **approved script**: one per act/chapter, i.e. a group of `segNN.txt` files.
+- Write the list in `HANDOFF.md` before rendering. Each row: number, name, segments, start–end frame, status (pending / rendered / sent / approved / redo).
+
+**Keeping context (before every section)**
+- Re-read `HANDOFF.md`, the approved script, the shot plan, `PROVAS.md`, the approved character looks and the music plan.
+- Look at the last frame of the previous approved section.
+- All sections share one global timeline: the frame numbers, the full narration, and `mix.wav`, which is mixed once over the whole video. Each section takes its slice of that mix, so voice, music and on-screen cards continue without a jump at the joins.
+- Never change a shared element (character look, font, card style, music track, level) inside a single section. If a change is needed, say which sections it affects and redo them.
+
+**Producing a section**
+1. Render its frames in `RESUME=1` blocks.
+2. Run post-production on that frame range only. The post script takes `RANGE=a-b` and writes `out/secoes/NN_nome.mp4` with the matching slice of `mix.wav`.
+3. Check its frame sheet and proof coverage.
+4. Send the section to the user with:
+   - what it covers (acts, years);
+   - its duration;
+   - its proof coverage and longest gap;
+   - anything that differs from the approved script.
+5. **Wait for approval before starting the next section.** The only exception is when the user explicitly says to continue without stopping; even then, still send each section as it finishes.
+6. A requested change means fixing and re-rendering only that section, unless the change touches shared elements.
+
+**Final join**
+- When every section is approved, join them in order: concat demuxer with `-c copy` if all sections share the same encoder settings, otherwise one encode of the full frame range.
+- Run `finish.sh` QA (loudness, frozen/black frames, frame sheet), then make the Reels from the final file.
+- Sort frame files by their **number**, never by name: `f10000.jpg` sorts before `f1001.jpg` and scrambles the video. This happened in the Iron Maiden v3 documentary.
+
 ## Engine details (keep if you touch the kit)
 - `#include <fog_vertex>` / `<fog_fragment>` on their own lines.
 - The final pass writes `linearToOutputTexel(...)` (linear HalfFloat render targets).
@@ -382,6 +413,40 @@ Approved pattern (Dec 2026, "Iron Maiden – A História", channel **Curioso Som
 - **Curiosities emphasised:** numbered "CURIOSIDADE #N" cards (yellow badge, neon-blue box in the channel style) with short title + support line; animated counters for numbers (e.g. 0 → 5.000 cópias).
 - **Each album = musical pause:** narration stops ~3.5 s, music rises (≈ −4 dB) and the card "ANO • Álbum • ♫ Faixa mais ouvida: X" appears over an era scene. Research the most-played track (Spotify/Chartmasters/Last.fm) and use it only if a source confirms.
 - Epic closing + call to subscribe and a question for the comments.
+
+### Proof on screen at every moment (user rule, Dec 2026)
+The user found the Iron Maiden documentary short on images: "a todo momento tenha imagens para provar que aquilo de fato existiu". A 3D scene is an **illustration, not proof**.
+
+**What counts as proof**
+- A free-licence period photo of the place, object, event or crowd.
+- A free-licence newspaper or magazine page, poster, ticket or document.
+- A map with the real place.
+- A data card with the number and "Fonte: …" (charts, sales, shows).
+- In-scene text with the exact name, date or number, backed by a source in the sources `.md`.
+- Proof must stay within the limits above: no portraits of the musicians, no album covers, no mascot.
+
+**Coverage targets**
+- Some proof element is visible for **at least 90 % of the runtime**.
+- **Never more than 8 s without proof.**
+- Every named person, place, album, event or number gets its proof on screen **at the moment it is said**.
+
+**Proof map (before rendering)**
+- Build `work/PROVAS.md` with one row per sentence: sentence | proof element (type, file, source, licence) | start–end frame.
+- A row with no proof is a gap. Fill it, in order:
+  1. more searches on Wikimedia Commons, Openverse, Flickr CC, Library of Congress, national archives, NASA and other government sites;
+  2. then a sourced data card or map;
+  3. only then report it as a gap.
+- Show the gaps to the user with the section preview. Never invent a source, and never use a photo whose licence you could not read.
+
+**Layout so proof can be constant**
+- Photo cards alternate between the top-right and top-left corners.
+- Two related photos can stack (the new one spins in over the old).
+- Data cards sit bottom-left, with the date/name chip top-left.
+- Keep the credit line on every photo.
+
+**QA**
+- After each section, compute proof coverage (frames with a proof element ÷ section frames) and the longest gap.
+- Report both. A section under 90 % or with a gap over 8 s goes back for more proof before approval.
 - Structure: always the 7 acts in "YouTube documentary structure" (opening → context → origin → rise → conflicts → legacy → conclusion). Line-up changes and album pauses live inside acts 3–5; each album is told with its context, why it mattered and what changed after it.
 
 ### Script
