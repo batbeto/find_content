@@ -173,6 +173,8 @@ If the user wants both, create the YouTube documentary first and derive the Reel
 - Never repeat the same information using different words.
 - Introduce questions and resolve them later.
 - Build anticipation without inventing suspense.
+- **Proof on screen at every moment**: see section 19 "Proof on screen at every moment".
+- **Render by approved sections**: see section 19 "Render by approved sections"; join only at the end.
 
 ## People and historical representation
 
@@ -374,6 +376,7 @@ Mandatory checkpoints:
 3. Visual identity: approve `ESTILO.md` and representative images.
 4. Image production: show a representative preview before generating the full collection.
 5. Editing: approve the frame sheet before full rendering.
+5b. Sections: render one section of the approved script at a time, send it, and wait for its approval before the next. See "Render by approved sections".
 6. Final delivery: complete technical and editorial QA.
 
 Never assume approval of one stage means approval of all subsequent stages.
@@ -901,6 +904,41 @@ An image may be reused at most twice, with a different camera movement.
 
 Openings and major reveals deserve the strongest images.
 
+### Proof on screen at every moment (user rule, Dec 2026)
+The user asked that the screen always shows images proving that what is narrated really existed ("a todo momento tenha imagens para provar que aquilo de fato existiu"). An AI image or an AI clip is an **illustration, never proof**.
+
+**What counts as proof**
+- A free-licence real photo of the person, place, object, event or crowd.
+- A free-licence newspaper page, document, poster or ticket.
+- A map with the real place.
+- A data card with the number and "Fonte: …".
+- Archival footage with a free licence.
+
+**Coverage targets**
+- Some proof element is visible for **at least 90 % of the runtime**.
+- **Never more than 8 s without proof.**
+- Every named person, place, work, event or number gets its proof on screen **at the moment it is said**.
+- AI images may fill the frame behind the proof, but they never replace it.
+
+**Proof map (before rendering)**
+- Build `work/PROVAS.md` with one row per sentence: sentence | proof element (type, file, source, licence) | start–end time.
+- A row with no proof is a gap. Fill it, in order:
+  1. more searches on Wikimedia Commons, Openverse, Flickr CC, Library of Congress, national archives, NASA and other government sites;
+  2. then a sourced data card or map;
+  3. only then report it as a gap.
+- Show the gaps to the user with the section preview. Never invent a source, and never use an image whose licence you could not read.
+
+**Layout so proof can be constant**
+- Real photos can be the full frame (with a slow move) or a framed card.
+- Framed cards alternate between corners.
+- Two related photos can stack.
+- Data cards sit bottom-left, with the date/place chip top-left.
+- Keep the credit line on every real photo, and the AI caption on every AI image.
+
+**QA**
+- After each section, compute proof coverage and the longest gap, and report both.
+- A section under 90 % or with a gap over 8 s goes back for more proof before approval.
+
 ### Cost and time before generating
 Before producing the image collection (checkpoint 4), tell the user in one short table and wait for the OK:
 | Item | Quantity | Estimate |
@@ -1322,7 +1360,7 @@ Possible effects:
 
 Documentary:
 
-`python3 mix.py voice.wav music.wav sfx.wav --musica -19 --sfx -12`
+`python3 mix.py voice.wav music.wav sfx.wav --musica -12 --sfx -12`
 
 Short:
 
@@ -1352,12 +1390,42 @@ Warn the user before rendering.
 
 Never leave a render running at the end of your response.
 
+- Follow "Render by approved sections" below; each section has its own plan (`plano_01.json`, …).
 - Create one plan per chapter.
 - Use `plano_01.json`, etc.
 - Render each block in the foreground.
 - Each execution call may terminate around 10 minutes.
 - Join chapters using the concat demuxer and `-c copy`.
 - Maintain identical resolution, frame rate and encoder.
+
+### Render by approved sections (user rule, Dec 2026)
+Every video longer than ~60 s is rendered and approved **section by section**, and joined only at the end.
+
+**Defining sections**
+- Sections are the parts of the **approved script**: one per act/chapter, i.e. a group of `segNN.txt` files.
+- Write the list in `HANDOFF.md` before rendering. Each row: number, name, segments, start–end time, status (pending / rendered / sent / approved / redo).
+
+**Keeping context (before every section)**
+- Re-read `HANDOFF.md`, the approved script, `ESTILO.md`, the shot plan, `PROVAS.md` and the music plan.
+- Look at the last frame of the previous approved section.
+- All sections share one global timeline: the times, the full narration, and the mix, which is made once over the whole video. Each section takes its slice of that mix, so voice, music, grading and cards continue without a jump at the joins.
+- Never change a shared element (style bible, grade, font, card style, music track, level) inside a single section. If a change is needed, say which sections it affects and redo them.
+
+**Producing a section**
+1. Render `plano_NN.json` to `out/secoes/NN_nome.mp4` with its slice of the mix.
+2. Check its frame sheet and proof coverage.
+3. Send the section to the user with:
+   - what it covers;
+   - its duration;
+   - its proof coverage and longest gap;
+   - anything that differs from the approved script.
+4. **Wait for approval before starting the next section.** The only exception is when the user explicitly says to continue without stopping; even then, still send each section as it finishes.
+5. A requested change means fixing and re-rendering only that section, unless the change touches shared elements.
+
+**Final join**
+- When every section is approved, join them in order: concat demuxer with `-c copy`, with identical resolution, frame rate and encoder.
+- Run `finish.sh`, then make the Reels from the final file.
+- When stitching numbered image or frame files, sort them by their **number**, never by name: `f10000.jpg` sorts before `f1001.jpg`.
 
 ### Finalization
 
