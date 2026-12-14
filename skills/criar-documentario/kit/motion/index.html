@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="pt-BR" data-resolution="portrait">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="lib/gsap.min.js"></script>
+<script src="lib/d3-array.min.js"></script>
+<script src="lib/d3-geo.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="lib/land.js"></script>
+<style>
+  @font-face{font-family:"Crimson Text";src:url(fonts/CrimsonText-Regular.ttf);font-weight:400;font-style:normal}
+  @font-face{font-family:"Crimson Text";src:url(fonts/CrimsonText-Italic.ttf);font-weight:400;font-style:italic}
+  @font-face{font-family:"Crimson Text";src:url(fonts/CrimsonText-Bold.ttf);font-weight:700;font-style:normal}
+  :root {
+    --paper: #e8dcc0; --paper2: #d8c7a0; --ink: #3a2816; --ink2: #6b5236;
+    --red: #a3301c; --sea: #d6c49a; --land: #b89a66;
+    --serif: "Crimson Text", serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--paper); }
+  #root { position: relative; width: 1080px; height: 1920px; font-family: var(--serif); color: var(--ink); overflow: hidden; }
+  .clip { position: absolute; inset: 0; }
+  #paper { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, #efe4ca 0%, var(--paper) 55%, #c9b183 100%); }
+  #paper svg { position: absolute; inset: 0; mix-blend-mode: multiply; opacity: .55; }
+  #globe { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  #fx { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; pointer-events: none; }
+  .stamp { position: absolute; left: 50%; transform: translateX(-50%) rotate(-3deg); border: 5px solid var(--red); color: var(--red);
+           padding: 14px 34px 10px; font-size: 58px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; background: rgba(232,220,192,.35); }
+  .cap { position: absolute; left: 0; right: 0; text-align: center; font-size: 46px; font-style: italic; color: var(--ink); }
+  .small { position: absolute; left: 60px; right: 60px; text-align: center; font-size: 26px; color: var(--ink2); letter-spacing: .02em; }
+  .big { position: absolute; left: 0; right: 0; text-align: center; font-weight: 700; color: var(--ink); line-height: 1; }
+  .label { position: absolute; font-size: 40px; font-style: italic; color: var(--ink); white-space: nowrap; }
+  #flash { position: absolute; inset: 0; background: #fff8e6; opacity: 0; }
+  #dark { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(25,18,10,.55), rgba(10,7,4,.92)); opacity: 0; }
+  #ocean svg { position: absolute; left: 140px; top: 400px; width: 800px; height: 462px; }
+  .rule { position: absolute; left: 140px; right: 140px; height: 2px; background: var(--ink2); opacity: .6; }
+  #grid { position: absolute; left: 330px; top: 960px; width: 420px; height: 420px; }
+  #grid i { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink); background: var(--land); }
+  #vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 55%, rgba(60,35,10,.45) 100%); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="15.5" data-width="1080" data-height="1920">
+
+  <!-- fundo de pergaminho (fixo) -->
+  <div id="paper" class="clip" data-start="0" data-duration="15.5" data-track-index="0">
+    <svg width="1080" height="1920"><filter id="tx"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .35  0 0 0 0 .2  0 0 0 .55 0"/></filter>
+      <filter id="tx2"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .38  0 0 0 0 .2  0 0 0 .35 0"/></filter>
+      <rect width="1080" height="1920" filter="url(#tx2)"/><rect width="1080" height="1920" filter="url(#tx)" opacity=".5"/></svg>
+  </div>
+
+  <!-- globo (canvas desenhado por quadro) -->
+  <canvas id="globe" class="clip" width="1080" height="1920" data-start="0" data-duration="15.5" data-track-index="1"></canvas>
+  <div id="dark" class="clip" data-start="0" data-duration="15.5" data-track-index="2"></div>
+  <canvas id="fx" class="clip" width="1080" height="1920" data-start="0" data-duration="15.5" data-track-index="3"></canvas>
+
+  <!-- CENA 1: o impacto -->
+  <div id="s1" class="clip" data-start="0" data-duration="3.3" data-track-index="4">
+    <div class="stamp" id="st1" style="top:260px">66 MILHÕES DE ANOS ATRÁS</div>
+    <div class="label" id="lb1" style="left:575px; top:800px">Península de Yucatán</div>
+    <div class="small" id="nt1" style="top:1420px; font-size:30px">mapa com os continentes de hoje, só para referência</div>
+  </div>
+
+  <!-- CENA 2: escuridão -->
+  <div id="s2" class="clip" data-start="3.3" data-duration="4.4" data-track-index="5">
+    <div class="stamp" id="st2" style="top:260px; color:#e8dcc0; border-color:#e8dcc0; background:rgba(0,0,0,.2)">QUASE 2 ANOS NO ESCURO</div>
+    <div class="big" id="n620" style="top:1180px; font-size:220px; color:#efe2c4">0</div>
+    <div class="cap" id="c620" style="top:1410px; color:#efe2c4">dias sem fotossíntese</div>
+    <div class="small" id="src2" style="top:1490px; font-size:30px; color:#e0cfa8">Senel et al., Nature Geoscience (2023)</div>
+  </div>
+
+  <!-- CENA 3: oceanos e extinção -->
+  <div id="s3" class="clip" data-start="7.6" data-duration="4.4" data-track-index="6">
+    <div class="stamp" id="st3" style="top:260px">NOS MARES</div>
+    <div id="ocean">
+      <svg width="900" height="520" viewBox="0 0 900 520">
+        <defs><linearGradient id="agua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9b08a"/><stop offset="1" stop-color="#5b5a48"/></linearGradient></defs>
+        <rect x="0" y="40" width="900" height="480" fill="url(#agua)" stroke="#3a2816" stroke-width="4"/>
+        <path d="M0 40 Q 75 20 150 40 T 300 40 T 450 40 T 600 40 T 750 40 T 900 40" fill="none" stroke="#3a2816" stroke-width="4"/>
+        <g id="plk"></g>
+        <line id="strike" x1="230" y1="300" x2="670" y2="300" stroke="#a3301c" stroke-width="12" stroke-linecap="round"/>
+        <text id="plkt" x="450" y="318" text-anchor="middle" font-family="Crimson Text" font-size="64" font-weight="700" fill="#efe2c4" letter-spacing="6">PLÂNCTON</text>
+      </svg>
+    </div>
+    <div class="cap" id="c3" style="top:880px; font-size:40px">a base da cadeia alimentar colapsou</div>
+    <div id="grid"></div>
+    <div class="big" id="n75" style="top:1385px; font-size:110px; color:var(--red)">0%</div>
+    <div class="cap" id="c75" style="top:1495px">das espécies extintas</div>
+  </div>
+
+  <!-- CENA 4: sobreviventes e convite -->
+  <div id="s4" class="clip" data-start="11.9" data-duration="3.6" data-track-index="7">
+    <div class="stamp" id="st4" style="top:260px">SOBREVIVENTES</div>
+    <svg id="surv" width="1080" height="420" viewBox="0 0 1080 420" style="position:absolute; left:0; top:1040px">
+      <!-- pequeno mamífero (silhueta simplificada) -->
+      <g id="mam" fill="#3a2816" transform="translate(300 250)">
+        <ellipse cx="0" cy="0" rx="120" ry="62"/>
+        <ellipse cx="118" cy="-18" rx="58" ry="42"/>
+        <path d="M160 -30 L 222 -6 L 160 6 Z"/>
+        <circle cx="110" cy="-62" r="18"/>
+        <circle cx="140" cy="-26" r="6" fill="#e8dcc0"/>
+        <path d="M-115 10 C -190 0 -230 40 -270 30" stroke="#3a2816" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <rect x="-70" y="45" width="20" height="40" rx="8"/><rect x="60" y="45" width="20" height="40" rx="8"/>
+      </g>
+      <!-- ave pequena -->
+      <g id="ave" fill="#3a2816" transform="translate(760 200)">
+        <ellipse cx="0" cy="0" rx="78" ry="44" transform="rotate(-12)"/>
+        <circle cx="70" cy="-44" r="34"/>
+        <path d="M100 -48 L 140 -38 L 100 -30 Z"/>
+        <path d="M-60 -10 L -150 -40 L -70 20 Z"/>
+        <path d="M-10 -20 C 20 -90 80 -110 110 -100 C 60 -70 40 -40 30 -10 Z"/>
+        <circle cx="80" cy="-50" r="6" fill="#e8dcc0"/>
+        <rect x="-8" y="38" width="8" height="46"/><rect x="18" y="36" width="8" height="48"/>
+      </g>
+      <line x1="80" y1="345" x2="1000" y2="345" stroke="#3a2816" stroke-width="5"/>
+    </svg>
+    <div class="cap" id="c4" style="top:1460px">pequenos mamíferos e aves herdaram a Terra</div>
+    <div id="end" class="clip" style="background:rgba(232,220,192,.92)">
+      <div class="big" id="siga" style="top:760px; font-size:96px; letter-spacing:.06em">SIGA O CANAL</div>
+      <div class="rule" style="top:910px"></div>
+      <div class="cap" id="perg" style="top:960px; font-size:52px">Qual sobrevivente te<br>surpreende mais?</div>
+    </div>
+  </div>
+
+  <audio id="voz" src="audio.wav" data-start="0" data-duration="15.5" data-track-index="10"></audio>
+  <div id="flash" class="clip" data-start="0" data-duration="15.5" data-track-index="8"></div>
+  <div id="vig" class="clip" data-start="0" data-duration="15.5" data-track-index="9"></div>
+</div>
+
+<script>
+// ---------- dados e utilidades determinísticas ----------
+const land = topojson.feature(LAND, LAND.objects.land);
+const grat = d3.geoGraticule10();
+const IMP = [-89.5, 21.3];                       // Chicxulub
+const CX = 540, CY = 900, R = 400;
+let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const ease = x => x * x * (3 - 2 * x);
+const lerp = (a, b, k) => a + (b - a) * k;
+
+const g = document.getElementById("globe").getContext("2d");
+const f = document.getElementById("fx").getContext("2d");
+const proj = d3.geoOrthographic().scale(R).translate([CX, CY]).clipAngle(90).precision(0.4);
+const path = d3.geoPath(proj, g);
+
+// partículas de cinza (posições fixas, queda função do tempo)
+const ash = Array.from({ length: 260 }, () => ({ x: rnd() * 1080, y: rnd() * 1920, s: 1.5 + rnd() * 4, v: 60 + rnd() * 140, w: rnd() * 6.28 }));
+
+function draw(t) {
+  // rotação: do Atlântico/África até centralizar Yucatán, depois deriva lenta
+  const k = ease(prog(t, 0, 2.7));
+  let lon = lerp(10, IMP[0], k) - 2.5 * Math.max(0, t - 2.7);
+  let lat = lerp(-5, IMP[1], k);
+  // cena 4: o globo volta, mais longe e mais claro
+  let scale = R, cy = CY;
+  if (t >= 11.9) { scale = R * 0.72; cy = 760; lon = IMP[0] + 40 + 4 * (t - 11.9); lat = 10; }
+  proj.rotate([-lon, -lat]).scale(scale).translate([CX, cy]);
+
+  g.clearRect(0, 0, 1080, 1920);
+  const show = t < 7.6 || t >= 11.9;
+  if (show) {
+    // mar
+    g.beginPath(); path({ type: "Sphere" }); g.fillStyle = "#d6c49a"; g.fill();
+    // sombreado esférico
+    const sh = g.createRadialGradient(CX - scale * .35, cy - scale * .35, scale * .1, CX, cy, scale);
+    sh.addColorStop(0, "rgba(255,248,225,.35)"); sh.addColorStop(1, "rgba(70,45,20,.35)");
+    g.fillStyle = sh; g.fill();
+    // graticule
+    g.beginPath(); path(grat); g.strokeStyle = "rgba(58,40,22,.28)"; g.lineWidth = 1.2; g.stroke();
+    // terra
+    g.beginPath(); path(land); g.fillStyle = "#b89a66"; g.fill(); g.strokeStyle = "#3a2816"; g.lineWidth = 1.6; g.stroke();
+    // contorno
+    g.beginPath(); path({ type: "Sphere" }); g.strokeStyle = "#3a2816"; g.lineWidth = 4; g.stroke();
+
+    const p = proj(IMP);
+    // asteroide: rastro entrando pela direita superior até o ponto de impacto (0.5 → 3.0 s)
+    if (t >= 0.5 && t < 3.05 && p) {
+      const a = ease(prog(t, 0.5, 3.0));
+      const sx = 1180, sy = 120;
+      const hx = lerp(sx, p[0], a), hy = lerp(sy, p[1], a);
+      const tx = lerp(sx, p[0], Math.max(0, a - 0.35)), ty = lerp(sy, p[1], Math.max(0, a - 0.35));
+      const tr = g.createLinearGradient(tx, ty, hx, hy);
+      tr.addColorStop(0, "rgba(163,48,28,0)"); tr.addColorStop(1, "rgba(163,48,28,.9)");
+      g.strokeStyle = tr; g.lineWidth = 14 + 10 * a; g.lineCap = "round";
+      g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+      const gl = g.createRadialGradient(hx, hy, 0, hx, hy, 40 + 30 * a);
+      gl.addColorStop(0, "rgba(255,240,200,1)"); gl.addColorStop(.35, "rgba(240,150,60,.9)"); gl.addColorStop(1, "rgba(163,48,28,0)");
+      g.fillStyle = gl; g.beginPath(); g.arc(hx, hy, 40 + 30 * a, 0, 6.283); g.fill();
+    }
+    // marca e ondas de choque após o impacto
+    if (t >= 3.0 && t < 7.6 && p) {
+      for (let i = 0; i < 3; i++) {
+        const q = prog(t, 3.0 + i * 0.25, 4.6 + i * 0.25);
+        if (q <= 0 || q >= 1) continue;
+        g.beginPath(); g.arc(p[0], p[1], 20 + q * 320, 0, 6.283);
+        g.strokeStyle = `rgba(163,48,28,${(1 - q) * .9})`; g.lineWidth = 8 * (1 - q) + 2; g.stroke();
+      }
+      g.beginPath(); g.arc(p[0], p[1], 16, 0, 6.283); g.fillStyle = "#a3301c"; g.fill();
+    }
+    // nuvem de poeira se espalhando a partir do impacto (3.3 → 6.8 s)
+    const sp = ease(prog(t, 3.3, 6.8));
+    if (sp > 0 && t < 11.9) {
+      const circle = d3.geoCircle().center(IMP).radius(5 + 175 * sp)();
+      g.save(); g.beginPath(); path({ type: "Sphere" }); g.clip();
+      g.beginPath(); path(circle); g.fillStyle = `rgba(30,22,14,${.45 + .4 * sp})`; g.fill();
+      g.restore();
+    }
+    // cena 4: luz voltando
+    if (t >= 11.9) {
+      const l = ease(prog(t, 11.9, 13.2));
+      const sun = g.createRadialGradient(880, 520, 0, 880, 520, 520);
+      sun.addColorStop(0, `rgba(255,236,190,${.55 * l})`); sun.addColorStop(1, "rgba(255,236,190,0)");
+      g.fillStyle = sun; g.fillRect(0, 0, 1080, 1920);
+    }
+  }
+
+  // cinzas caindo (cenas 2 e começo da 3)
+  f.clearRect(0, 0, 1080, 1920);
+  const ai = prog(t, 3.4, 4.2) * (1 - prog(t, 7.3, 7.7));
+  if (ai > 0) {
+    for (const q of ash) {
+      const y = (q.y + q.v * (t - 3.3)) % 1960 - 20;
+      const x = q.x + 18 * Math.sin(q.w + t * 1.3);
+      f.fillStyle = `rgba(200,190,170,${.55 * ai})`;
+      f.beginPath(); f.arc(x, y, q.s, 0, 6.283); f.fill();
+    }
+  }
+}
+
+// ---------- plâncton (cocolitos) e grade de 100 espécies ----------
+const plk = document.getElementById("plk");
+let svg = "";
+for (let i = 0; i < 34; i++) {
+  const x = 60 + rnd() * 780, y = 90 + rnd() * 380, r = 14 + rnd() * 14;
+  let spokes = ""; for (let s = 0; s < 8; s++) { const a = s * Math.PI / 4; spokes += `<line x1="${(Math.cos(a) * r * .45).toFixed(1)}" y1="${(Math.sin(a) * r * .45).toFixed(1)}" x2="${(Math.cos(a) * r).toFixed(1)}" y2="${(Math.sin(a) * r).toFixed(1)}"/>`; }
+  svg += `<g class="pk" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" stroke="#efe2c4" stroke-width="2.5" fill="none"><circle r="${r.toFixed(1)}"/><circle r="${(r * .45).toFixed(1)}"/>${spokes}</g>`;
+}
+plk.innerHTML = svg;
+const grid = document.getElementById("grid");
+let gh = ""; for (let i = 0; i < 100; i++) gh += `<i style="left:${(i % 10) * 42 + 6}px; top:${Math.floor(i / 10) * 42 + 6}px"></i>`;
+grid.innerHTML = gh;
+
+// ---------- linha do tempo ----------
+window.__timelines = window.__timelines || {};
+const tl = gsap.timeline({ paused: true });
+const clock = { t: 0 };
+tl.to(clock, { t: 15.5, duration: 15.5, ease: "none", modifiers: { t: v => { draw(+v); return v; } } }, 0);
+
+// cena 1
+tl.from("#st1", { opacity: 0, scale: 1.6, duration: 0.35, ease: "back.out(2)" }, 0.2);
+tl.from("#nt1", { opacity: 0, duration: 0.5 }, 0.6);
+tl.from("#lb1", { opacity: 0, y: 20, duration: 0.4 }, 1.9);
+tl.to("#flash", { opacity: 1, duration: 0.08 }, 3.02).to("#flash", { opacity: 0, duration: 0.5 }, 3.12);
+tl.to("#root", { x: 10, duration: 0.05, yoyo: true, repeat: 7, ease: "none" }, 3.05).set("#root", { x: 0 }, 3.5);
+
+// cena 2
+tl.to("#dark", { opacity: 0.8, duration: 2.6, ease: "power1.inOut" }, 3.4);
+tl.from("#st2", { opacity: 0, scale: 1.6, duration: 0.35, ease: "back.out(2)" }, 3.6);
+tl.from("#n620, #c620", { opacity: 0, y: 30, duration: 0.4 }, 4.5);
+tl.to({ n: 0 }, { n: 620, duration: 2.2, ease: "power2.out", modifiers: { n: v => { document.getElementById("n620").textContent = Math.round(v); return v; } } }, 4.6);
+tl.from("#src2", { opacity: 0, duration: 0.4 }, 5.0);
+
+// cena 3
+tl.to("#dark", { opacity: 0, duration: 0.3 }, 7.5);
+tl.from("#st3", { opacity: 0, scale: 1.6, duration: 0.35, ease: "back.out(2)" }, 7.7);
+tl.from("#ocean", { opacity: 0, duration: 0.4 }, 7.6);
+tl.to(".pk", { y: "+=160", opacity: 0, duration: 1.6, stagger: 0.03, ease: "power1.in" }, 8.0);
+tl.from("#strike", { attr: { x2: 230 }, duration: 0.4, ease: "power2.out" }, 8.6);
+tl.from("#c3", { opacity: 0, duration: 0.4 }, 8.4);
+tl.from("#grid", { opacity: 0, duration: 0.3 }, 9.7);
+tl.to("#grid i", { backgroundColor: "#a3301c", borderColor: "#a3301c", opacity: 0.35, duration: 0.15, stagger: 0.022 }, 9.95);
+tl.from("#n75, #c75", { opacity: 0, duration: 0.3 }, 9.9);
+tl.to({ n: 0 }, { n: 75, duration: 1.65, ease: "none", modifiers: { n: v => { document.getElementById("n75").textContent = Math.round(v) + "%"; return v; } } }, 9.95);
+
+// cena 4
+tl.from("#st4", { opacity: 0, scale: 1.6, duration: 0.35, ease: "back.out(2)" }, 12.0);
+tl.from("#mam", { opacity: 0, x: -40, duration: 0.6 }, 12.2);
+tl.from("#ave", { opacity: 0, y: -30, duration: 0.6 }, 12.5);
+tl.from("#c4", { opacity: 0, duration: 0.4 }, 12.3);
+tl.to("#c4", { opacity: 0, duration: 0.3 }, 12.85);
+tl.from("#end", { opacity: 0, duration: 0.4 }, 12.95);
+tl.from("#siga", { scale: 0.8, duration: 0.5, ease: "back.out(2)" }, 12.95);
+tl.from("#perg", { opacity: 0, y: 20, duration: 0.4 }, 13.1);
+
+window.__timelines["main"] = tl;
+tl.seek(0);
+draw(0);
+</script>
+</body>
+</html>
